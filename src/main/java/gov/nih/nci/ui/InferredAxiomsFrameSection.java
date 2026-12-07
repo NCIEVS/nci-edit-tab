@@ -2,6 +2,7 @@ package gov.nih.nci.ui;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -13,6 +14,7 @@ import java.util.TreeSet;
 
 import org.protege.editor.owl.OWLEditorKit;
 import org.protege.editor.owl.model.triplestore.InferredDiff;
+import org.protege.editor.owl.model.triplestore.LazyLabelCache;
 import org.protege.editor.owl.ui.editor.OWLObjectEditor;
 import org.protege.editor.owl.ui.frame.AbstractOWLFrameSection;
 import org.protege.editor.owl.ui.frame.InferredAxiomsFrameSectionRow;
@@ -23,6 +25,7 @@ import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLClass;
+import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyChange;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
@@ -110,12 +113,24 @@ public class InferredAxiomsFrameSection extends AbstractOWLFrameSection<OWLOntol
     				doctorAndAdd(new InferredAxiomsFrameSectionRow(getOWLEditorKit(), this, null, getRootObject(), ax));
     			}
     		}
+    		prefetchLabels();
     	}
         catch (Exception e) {
             e.printStackTrace();
         }
     }
     
+    // One batched label query for every row, instead of one per class as each row paints.
+    private void prefetchLabels() {
+    	Set<IRI> iris = new HashSet<>();
+    	for (OWLFrameSectionRow<OWLOntology, OWLAxiom, OWLAxiom> row : getRows()) {
+    		for (OWLEntity e : row.getAxiom().getSignature()) {
+    			iris.add(e.getIRI());
+    		}
+    	}
+    	LazyLabelCache.getInstance().prefetch(iris);
+    }
+
     private void doctorAndAdd(InferredAxiomsFrameSectionRow row) {
     	if (isInconsistent(row.getAxiom())) {
     		row.setEditingHint(" - needs_repair");
