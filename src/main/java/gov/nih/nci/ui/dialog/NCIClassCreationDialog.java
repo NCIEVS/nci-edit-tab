@@ -511,7 +511,7 @@ public class NCIClassCreationDialog<T extends OWLEntity> extends JPanel {
 			String value = propValueMap.get("Value");
 			if (value != null && !value.isEmpty()) {
 				new_axiom = df.getOWLAnnotationAssertionAxiom(defComplexProp, newClass.getIRI(), 
-						df.getOWLLiteral(mapper.fix(value), OWL2Datatype.RDF_PLAIN_LITERAL));
+						df.getOWLLiteral(mapper.fix(value, true), OWL2Datatype.RDF_PLAIN_LITERAL));
 
 				anns = new HashSet<OWLAnnotation>();
 				req_props = NCIEditTab.currentTab().getConfiguredAnnotationsForAnnotation(defComplexProp);

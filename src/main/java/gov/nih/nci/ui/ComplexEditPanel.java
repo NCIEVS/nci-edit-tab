@@ -193,7 +193,9 @@ public class ComplexEditPanel extends JPanel {
 	            				propCheckUtil.syncDefinition(lowerPanelClass.getRootObject()) &&
 	            				propCheckUtil.syncDefinition(upperPanelClass.getRootObject()))) {
 	
-	            			if (NCIEditTab.currentTab().commitChanges(true)) {
+	            			if (NCIEditTab.currentTab().isLogicallyCorrect(lowerPanelClass.getRootObject())
+						&& NCIEditTab.currentTab().isLogicallyCorrect(upperPanelClass.getRootObject())
+						&& NCIEditTab.currentTab().commitChanges(true)) {
 	            				NCIEditTab.currentTab().completeOp();
 	
 	            				reset();

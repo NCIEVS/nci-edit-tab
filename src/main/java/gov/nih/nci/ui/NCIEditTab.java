@@ -131,6 +131,7 @@ import gov.nih.nci.ui.event.EditTabChangeListener;
 //import gov.nih.nci.ui.event.PreferencesChangeListener;
 import gov.nih.nci.utils.CharMapper;
 import gov.nih.nci.utils.CuratorChecks;
+import gov.nih.nci.utils.EditRules;
 import gov.nih.nci.utils.NCIClassSearcher;
 import gov.nih.nci.utils.ParentRemover;
 import gov.nih.nci.utils.PropertyCheckUtil;
@@ -1548,6 +1549,70 @@ public boolean canUnMerge(OWLClass cls) {
     			|| isPreMerged(cls) || isRetireRoot(cls) 
     			|| isRetireConceptsRoot(cls));
     }
+
+    /** Whether {@code cls} may be a new parent or restriction target: not retired, pre-retired or pre-merged. */
+    public boolean isValidReferenceTarget(OWLClass cls) {
+        // A target picked from the tree may not be materialised yet; its status lives in Virtuoso.
+        org.protege.editor.owl.model.triplestore.LazyClassLoader.getInstance()
+                .ensureLoaded(cls, getOWLEditorKit());
+        return isNotSpecialRoot(cls);
+    }
+
+    /** DEFINITION or ALT_DEFINITION-style property: may contain '!'/'?' and sentence spacing. */
+    public boolean isDefinitionLike(OWLAnnotationProperty prop) {
+        return EditRules.isDefinitionLike(prop, DEFINITION,
+                getConfiguredAnnotationsForAnnotation(prop), DEF_SOURCE);
+    }
+
+    /**
+     * Enforces the content rules on what this session added: a class cannot be its own parent, new
+     * parents and restriction targets cannot be retired/pre-retired/pre-merged, and only definitions
+     * may contain '!' or '?'. Returns false (after telling the user) to block the save.
+     */
+    private boolean passesContentRules(List<OWLOntologyChange> changes) {
+        // Retire/merge workflow steps legitimately re-tree classes under the special roots.
+        ComplexEditType type = getCurrentOp().getType();
+        boolean workflowStep = type == ComplexEditType.RETIRE || type == ComplexEditType.MERGE
+                || type == ComplexEditType.UNRETIRE || type == ComplexEditType.UNMERGE;
+        List<String> problems = new ArrayList<String>();
+        for (OWLClass cls : EditRules.editedClasses(changes)) {
+            Set<OWLClass> parents = EditRules.addedParents(cls, changes);
+            if (parents.remove(cls)) {
+                problems.add(render(cls) + " cannot be its own parent.");
+            }
+            if (!workflowStep) {
+                for (OWLClass bad : EditRules.violations(parents, this::isValidReferenceTarget)) {
+                    problems.add("Cannot add retired, pre-retired or pre-merged class "
+                            + render(bad) + " as a parent of " + render(cls) + ".");
+                }
+                for (OWLClass bad : EditRules.violations(
+                        EditRules.addedRestrictionTargets(cls, changes), this::isValidReferenceTarget)) {
+                    problems.add("Cannot point a restriction of " + render(cls)
+                            + " at retired, pre-retired or pre-merged class " + render(bad) + ".");
+                }
+            }
+        }
+        for (OWLOntologyChange ch : changes) {
+            if (ch instanceof AddAxiom && ch.getAxiom() instanceof OWLAnnotationAssertionAxiom) {
+                OWLAnnotationAssertionAxiom ax = (OWLAnnotationAssertionAxiom) ch.getAxiom();
+                if (ax.getValue().isLiteral() && EditRules.hasDisallowedPunctuation(
+                        ax.getValue().asLiteral().get().getLiteral(), isDefinitionLike(ax.getProperty()))) {
+                    problems.add("Property " + ax.getProperty().getIRI().getShortForm()
+                            + " cannot contain '!' or '?' (only definitions may).");
+                }
+            }
+        }
+        if (problems.isEmpty()) {
+            return true;
+        }
+        JOptionPane.showMessageDialog(this, String.join("\n", problems), "Cannot save",
+                JOptionPane.WARNING_MESSAGE);
+        return false;
+    }
+
+    private String render(OWLClass cls) {
+        return getOWLModelManager().getRendering(cls);
+    }
     
     
     private boolean clearing = false;
@@ -1575,6 +1640,11 @@ public boolean canUnMerge(OWLClass cls) {
     	}
     	
     	List<OWLOntologyChange> changes = history.getUncommittedChanges();
+
+    	// Batch commits (notify=false) validate per input row before applying.
+    	if (notify && changes.size() > 0 && !passesContentRules(changes)) {
+    		return false;
+    	}
 
     	if (changes.size() > 0) {    		
     		try {
@@ -3301,7 +3371,7 @@ public boolean canUnMerge(OWLClass cls) {
 			}
     		
     		OWLAxiom new_axiom = df.getOWLAnnotationAssertionAxiom(old_axiom.getProperty(), cls.getIRI(),
-    				df.getOWLLiteral(mapper.fix(ann_vals.get("Value")), OWL2Datatype.RDF_PLAIN_LITERAL), new_anns);
+    				df.getOWLLiteral(mapper.fix(ann_vals.get("Value"), isDefinitionLike(old_axiom.getProperty())), OWL2Datatype.RDF_PLAIN_LITERAL), new_anns);
 
 
     		changes.add(new RemoveAxiom(ontology, old_axiom));
@@ -3315,7 +3385,7 @@ public boolean canUnMerge(OWLClass cls) {
 				return false; 
 			}
     		OWLAxiom new_axiom = df.getOWLAnnotationAssertionAxiom(complex_prop, cls.getIRI(), 
-    				df.getOWLLiteral(mapper.fix(ann_vals.get("Value")), OWL2Datatype.RDF_PLAIN_LITERAL));
+    				df.getOWLLiteral(mapper.fix(ann_vals.get("Value"), isDefinitionLike(complex_prop)), OWL2Datatype.RDF_PLAIN_LITERAL));
 
     		Set<OWLAnnotation> anns = new HashSet<OWLAnnotation>();
     		Set<OWLAnnotationProperty> req_props = getConfiguredAnnotationsForAnnotation(complex_prop);
@@ -3732,6 +3802,10 @@ public boolean canUnMerge(OWLClass cls) {
 	}
 
 	public boolean isLogicallyCorrect() {
+		return isLogicallyCorrect(currentlySelected);
+	}
+
+	public boolean isLogicallyCorrect(OWLClass currentlySelected) {
 		if (!confirmEditTimeRoleViolations(currentlySelected)) {
 			return false;
 		}

@@ -79,6 +79,11 @@ public class ParentsProcessor extends EditProcessor {
 						return err_warn;
 						
 					}
+					if (!tab.isValidReferenceTarget(new_par_class)) {
+						w.add(" -- new parent concept " + new_parent_id
+								+ " is retired, pre-retired or pre-merged.");
+						return err_warn;
+					}
 					if (new_par_class.getIRI().equals(classToEdit.getIRI())) {
 						String error_msg = "Can't add a class as it's own parent " + parent_id;
 						w.add(error_msg);
@@ -92,6 +97,11 @@ public class ParentsProcessor extends EditProcessor {
 						w.add(error_msg);
 						return err_warn;
 						
+					}
+					if (!tab.isValidReferenceTarget(par_class)) {
+						w.add(" -- parent concept " + parent_id
+								+ " is retired, pre-retired or pre-merged.");
+						return err_warn;
 					}
 					if (tab.hasParent(classToEdit, par_class)) {
 						String error_msg = " -- new parent concept " + parent_id

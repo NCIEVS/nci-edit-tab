@@ -161,6 +161,10 @@ public class SimplePropProcessor extends EditProcessor {
 	
 	public void checkBatchProperty(String propName, String value, 
 			Vector<String> err, Vector<String> warn ) {
+		if (gov.nih.nci.utils.EditRules.hasDisallowedPunctuation(value,
+				tab.isDefinitionLike(tab.lookUpShort(propName)))) {
+			err.add("property value cannot contain '!' or '?' (only definitions may).");
+		}
 		if (!tab.checkHasType(propName)) {
 			String error_msg = "property declaration does not have a range";
 			err.add(error_msg);			

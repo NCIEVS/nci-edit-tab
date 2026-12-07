@@ -60,6 +60,10 @@ public class RolesProcessor extends EditProcessor {
 						w.addElement(roleError(role_iri, mod, filler, "does not exist."));
 					}
 					
+					if (!isValidFiller(new_filler)) {
+						w.addElement(roleError(role_iri, new_mod, new_filler,
+								"points at a retired, pre-retired or pre-merged class."));
+					}
 					boolean new_role_exists = hasRole(classToEdit, role_iri, new_mod, new_filler); 
 					
 					if (new_role_exists) {
@@ -68,6 +72,10 @@ public class RolesProcessor extends EditProcessor {
 					}					
 					break;
 				case NEW:
+					if (!isValidFiller(filler)) {
+						w.addElement(roleError(role_iri, mod, filler,
+								"points at a retired, pre-retired or pre-merged class."));
+					}
 					if (role_exists) {
 						w.addElement(roleError(role_iri, mod, filler, "already exists."));
 					}					
@@ -109,6 +117,11 @@ public class RolesProcessor extends EditProcessor {
 	}
 	
 	
+
+	private boolean isValidFiller(String filler_code) {
+		OWLClass filler_class = tab.getClass(filler_code);
+		return filler_class == null || tab.isValidReferenceTarget(filler_class);
+	}
 
 	private boolean hasRole(OWLClass cls, String roleName, String modifier, String filler_iri) {
 		return tab.hasRole(cls, roleName, modifier, filler_iri);
