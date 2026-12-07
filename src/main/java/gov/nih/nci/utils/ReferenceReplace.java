@@ -57,6 +57,11 @@ public class ReferenceReplace implements OWLClassExpressionVisitor {
 		owlModelManager = man;
 		dataFact = man.getOWLDataFactory();
 	}
+
+	public ReferenceReplace(OWLDataFactory df, OWLOntology ontology) {
+		dataFact = df;
+		ont = ontology;
+	}
 	
 	public List<OWLOntologyChange> retargetRefs(OWLClass from, OWLClass to) { 
 		// TODO: finish !! same idea as retirement but modify rather than annotate
@@ -67,7 +72,9 @@ public class ReferenceReplace implements OWLClassExpressionVisitor {
 		source = from;
 		target = to;
 
-		ont = owlModelManager.getActiveOntology();
+		if (owlModelManager != null) {
+			ont = owlModelManager.getActiveOntology();
+		}
 		
 		
 
@@ -79,6 +86,11 @@ public class ReferenceReplace implements OWLClassExpressionVisitor {
 				changes.add(new RemoveAxiom(ont, ax));
 				Set<OWLClassExpression> newExps = new HashSet<OWLClassExpression>();
 				for (OWLClassExpression desc : ((OWLEquivalentClassesAxiom) ax).getClassExpressions()) {
+					// The defined class itself keeps its identity; only its definition is retargeted.
+					if (!desc.isAnonymous()) {
+						newExps.add(desc);
+						continue;
+					}
 					desc.accept(this);
 					newExps.add(getNewExpression());
 				}
@@ -141,7 +153,8 @@ public class ReferenceReplace implements OWLClassExpressionVisitor {
 	
 	@Override
 	public void visit(OWLClass ce) {
-		newExpression = ce;
+		// A named operand of an expression, e.g. a defined class's genus.
+		newExpression = ce.equals(source) ? target : ce;
 		
 	}
 	
